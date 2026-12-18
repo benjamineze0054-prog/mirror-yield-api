@@ -1,0 +1,170 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Mirror Yield API Server specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health and smoke test operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /health:
+    get:
+      operationId: getHealth
+      tags: [health]
+      summary: Service health
+      description: Returns Mirror Yield service health
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceHealth"
+  /smoke-test:
+    get:
+      operationId: runSmokeTest
+      tags: [health]
+      summary: Lightweight smoke test ping (GET)
+      description: Simple uptime ping that confirms the server is up and counts as usage
+      responses:
+        "200":
+          description: Server is up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmokeTestResponse"
+    post:
+      operationId: triggerSmokeTest
+      tags: [health]
+      summary: Lightweight smoke test ping (POST)
+      description: Simple POST uptime ping that confirms the server is up and counts as usage
+      responses:
+        "200":
+          description: Server is up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmokeTestResponse"
+  /status:
+    get:
+      operationId: getServerStatus
+      tags: [health]
+      summary: Server configuration and route inventory
+      description: Returns non-sensitive runtime status flags and active webhook/API endpoints
+      responses:
+        "200":
+          description: Server status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerStatus"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    ServiceHealth:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        service:
+          type: string
+      required:
+        - ok
+        - service
+    SmokeTestResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        service:
+          type: string
+        status:
+          type: string
+        timestamp:
+          type: string
+        uptimeSeconds:
+          type: integer
+        requestCount:
+          type: integer
+      required:
+        - ok
+        - service
+        - status
+        - timestamp
+        - uptimeSeconds
+        - requestCount
+    EndpointInfo:
+      type: object
+      properties:
+        method:
+          type: string
+        path:
+          type: string
+        group:
+          type: string
+        description:
+          type: string
+      required:
+        - method
+        - path
+        - group
+        - description
+    ServerStatus:
+      type: object
+      properties:
+        service:
+          type: string
+        usageLimitGuardRemoved:
+          type: boolean
+        uptimeSeconds:
+          type: integer
+        smokeTestHits:
+          type: integer
+        githubTokenConfigured:
+          type: boolean
+        sessionSecretConfigured:
+          type: boolean
+        adminPasscodeConfigured:
+          type: boolean
+        githubOwner:
+          type: string
+        githubRepo:
+          type: string
+        endpoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/EndpointInfo"
+      required:
+        - service
+        - usageLimitGuardRemoved
+        - uptimeSeconds
+        - smokeTestHits
+        - githubTokenConfigured
+        - sessionSecretConfigured
+        - adminPasscodeConfigured
+        - githubOwner
+        - githubRepo
+        - endpoints

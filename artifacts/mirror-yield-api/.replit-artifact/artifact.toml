@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Mirror Yield API"
+description = "Lightweight status dashboard and smoke-test monitor for the Mirror Yield backend API server, converted from the Cloudflare Worker with the usage-limit guard removed."
+version = "1.0.0"
+id = "artifacts/mirror-yield-api"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19857
+
+[services.development]
+run = "pnpm --filter @workspace/mirror-yield-api run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/mirror-yield-api", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/mirror-yield-api/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19857"
+BASE_PATH = "/"
