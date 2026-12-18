@@ -33,3 +33,13 @@ pnpm run typecheck
 ```
 
 The API server uses `DATABASE_URL` when connecting to PostgreSQL. Keep credentials in environment secrets; do not commit `.env` files or tokens.
+
+## Push an updated backup
+
+The public backup remote is `github-backup`. To push the current branch to its `main` branch from Replit, make sure the `GITHUB_PAT` project secret is available and run:
+
+```sh
+bash scripts/push-github-backup.sh
+```
+
+The script uses the token only for GitHub authentication and does not write it to Git configuration.
