@@ -4,7 +4,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
-import Console from '@/pages/console';
+import Endpoints from '@/pages/endpoints';
 import {
   Route,
   Switch,
@@ -20,7 +20,7 @@ function Router() {
     // survives a page crash.
     <RoutedErrorBoundary>
       <Switch>
-        <Route path="/" component={Console} />
+        <Route path="/" component={Endpoints} />
         <Route component={NotFound} />
       </Switch>
     </RoutedErrorBoundary>
