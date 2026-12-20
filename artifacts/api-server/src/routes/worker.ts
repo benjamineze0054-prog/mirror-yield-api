@@ -137,7 +137,7 @@ router.post(
       return;
     }
 
-    const tempPassword = `MC-${crypto.randomBytes(4).toString("hex")}`;
+    const tempPassword = `MC-${Math.random().toString(36).slice(2, 10)}`;
     let found = false;
     await mutateJsonFile<UserRecord[]>(
       env,
