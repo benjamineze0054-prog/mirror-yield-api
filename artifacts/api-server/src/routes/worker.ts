@@ -120,6 +120,57 @@ router.use((_req, res, next) => {
   next();
 });
 
+// 0. Reset Password
+router.post(
+  "/auth/reset-password",
+  asyncHandler(async (req, res) => {
+    const env = getWorkerEnv();
+    const resendKey = (process.env.RESEND_API_KEY || "").trim();
+    if (!resendKey) {
+      res.status(500).json({ error: "Email service not configured." });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const email = String(body.email || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ error: "Please enter a valid email address." });
+      return;
+    }
+
+    const users = (await readJsonFile<Record<string, unknown>[]>(env, "authentication/users.json")) || [];
+    const userIndex = users.findIndex((u) => String(u.email || "").toLowerCase() === email);
+    if (userIndex === -1) {
+      res.status(404).json({ error: "No account found with that email." });
+      return;
+    }
+
+    const tempPassword = `MC-${crypto.randomBytes(4).toString("hex")}`;
+    users[userIndex].passwordHash = hashPassword(tempPassword);
+    await writeJsonFile(env, "authentication/users.json", users, `auth: reset password ${email}`);
+
+    const emailRes = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: "MirrorCharts <noreply@mirrorcharts.com>",
+        to: [email],
+        subject: "Your MirrorCharts Password Reset",
+        html: `<p>Your temporary MirrorCharts password is: <strong>${tempPassword}</strong></p><p>Please log in at <a href="https://mirrorcharts.com/login">mirrorcharts.com/login</a>.</p>`,
+      }),
+    });
+
+    if (!emailRes.ok) {
+      res.status(500).json({ error: "Failed to send reset email." });
+      return;
+    }
+
+    res.json({ ok: true, message: "Password reset email sent." });
+  })
+);
+
 // 1. Register
 router.post(
   "/auth/register",
