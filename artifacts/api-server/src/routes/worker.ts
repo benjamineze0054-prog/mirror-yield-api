@@ -138,6 +138,7 @@ router.post(
     }
 
     const tempPassword = `MC-${Math.random().toString(36).slice(2, 10)}`;
+    const { hashHex, saltHex } = await hashPassword(tempPassword);
     let found = false;
     await mutateJsonFile<UserRecord[]>(
       env,
@@ -148,7 +149,7 @@ router.post(
         const idx = users.findIndex((u) => String(u.email || "").toLowerCase() === email);
         if (idx !== -1) {
           found = true;
-          users[idx] = { ...users[idx], passwordHash: hashPassword(tempPassword) };
+          users[idx] = { ...users[idx], passwordHash: hashHex, passwordSalt: saltHex };
         }
         return users;
       }
