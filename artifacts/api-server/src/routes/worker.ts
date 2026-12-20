@@ -137,16 +137,27 @@ router.post(
       return;
     }
 
-    const users = (await readJsonFile<Record<string, unknown>[]>(env, "authentication/users.json")) || [];
-    const userIndex = users.findIndex((u) => String(u.email || "").toLowerCase() === email);
-    if (userIndex === -1) {
+    const tempPassword = `MC-${crypto.randomBytes(4).toString("hex")}`;
+    let found = false;
+    await mutateJsonFile<UserRecord[]>(
+      env,
+      "authentication/users.json",
+      [],
+      `auth: reset password ${email}`,
+      (users) => {
+        const idx = users.findIndex((u) => String(u.email || "").toLowerCase() === email);
+        if (idx !== -1) {
+          found = true;
+          users[idx] = { ...users[idx], passwordHash: hashPassword(tempPassword) };
+        }
+        return users;
+      }
+    );
+
+    if (!found) {
       res.status(404).json({ error: "No account found with that email." });
       return;
     }
-
-    const tempPassword = `MC-${crypto.randomBytes(4).toString("hex")}`;
-    users[userIndex].passwordHash = hashPassword(tempPassword);
-    await writeJsonFile(env, "authentication/users.json", users, `auth: reset password ${email}`);
 
     const emailRes = await fetch("https://api.resend.com/emails", {
       method: "POST",
