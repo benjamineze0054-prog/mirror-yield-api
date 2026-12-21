@@ -1285,7 +1285,7 @@ router.post(
               ? {
                   ...t,
                   status: decision === "approved" ? "Completed" : "Rejected",
-                  amount: decision === "approved" ? settled.amount : 0,
+                  amount: decision === "approved" ? settled.amount : t.amount,
                 }
               : t,
           );
