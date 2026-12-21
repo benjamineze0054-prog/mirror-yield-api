@@ -200,6 +200,7 @@ router.post(
       asset,
       amountUsd,
       status: "ACTIVE",
+      remainingSeconds: 1800,
       createdAt: new Date(now).toISOString(),
       expiresAt: new Date(now + 30 * 60 * 1000).toISOString(),
     };
@@ -211,6 +212,25 @@ router.post(
       (sessions) => [session, ...(Array.isArray(sessions) ? sessions : [])].slice(0, 200)
     );
     res.json({ session });
+  })
+);
+
+router.get(
+  "/transfer-sessions/:id",
+  asyncHandler(async (req, res) => {
+    const env = getWorkerEnv();
+    const { data: sessions } = await readJsonFile<Record<string, unknown>[]>(
+      env,
+      "admin/transfer-sessions.json",
+      []
+    );
+    const session = (Array.isArray(sessions) ? sessions : []).find((s) => s.id === req.params.id);
+    if (!session) {
+      res.status(404).json({ error: "Session not found." });
+      return;
+    }
+    const remainingSeconds = Math.max(0, Math.floor((new Date(String(session.expiresAt)).getTime() - Date.now()) / 1000));
+    res.json({ session: { ...session, remainingSeconds } });
   })
 );
 
