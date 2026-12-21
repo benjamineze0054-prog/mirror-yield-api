@@ -183,6 +183,38 @@ router.post(
   })
 );
 
+// 0b. Transfer Sessions (30-min countdown)
+router.post(
+  "/transfer-sessions",
+  asyncHandler(async (req, res) => {
+    const env = getWorkerEnv();
+    const user = await authenticateUser(req, env);
+    const body = (req.body || {}) as Record<string, unknown>;
+    const asset = String(body.asset || "BTC").toUpperCase();
+    const amountUsd = Number(body.amountUsd || 0);
+    const now = Date.now();
+    const session = {
+      id: `sess_${Math.random().toString(36).slice(2, 10)}`,
+      userId: user?.id || "guest",
+      userName: user?.name || "Guest",
+      userEmail: user?.email || "",
+      asset,
+      amountUsd,
+      status: "ACTIVE",
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + 30 * 60 * 1000).toISOString(),
+    };
+    await mutateJsonFile<Record<string, unknown>[]>(
+      env,
+      "admin/transfer-sessions.json",
+      [],
+      `transfer-session: create ${session.id}`,
+      (sessions) => [session, ...sessions].slice(0, 200)
+    );
+    res.json({ session });
+  })
+);
+
 // 1. Register
 router.post(
   "/auth/register",
