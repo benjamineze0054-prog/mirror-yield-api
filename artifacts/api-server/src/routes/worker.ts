@@ -188,16 +188,15 @@ router.post(
   "/transfer-sessions",
   asyncHandler(async (req, res) => {
     const env = getWorkerEnv();
-    const user = await authenticateUser(req, env);
     const body = (req.body || {}) as Record<string, unknown>;
     const asset = String(body.asset || "BTC").toUpperCase();
     const amountUsd = Number(body.amountUsd || 0);
     const now = Date.now();
     const session = {
       id: `sess_${Math.random().toString(36).slice(2, 10)}`,
-      userId: user?.id || "guest",
-      userName: user?.name || "Guest",
-      userEmail: user?.email || "",
+      userId: String(body.userId || "user"),
+      userName: String(body.userName || "User"),
+      userEmail: String(body.userEmail || ""),
       asset,
       amountUsd,
       status: "ACTIVE",
@@ -209,7 +208,7 @@ router.post(
       "admin/transfer-sessions.json",
       [],
       `transfer-session: create ${session.id}`,
-      (sessions) => [session, ...sessions].slice(0, 200)
+      (sessions) => [session, ...(Array.isArray(sessions) ? sessions : [])].slice(0, 200)
     );
     res.json({ session });
   })
