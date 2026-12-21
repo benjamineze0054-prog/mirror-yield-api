@@ -363,12 +363,15 @@ router.post(
       status: "pending",
       createdAt: Date.now(),
     };
-    await mutateJsonFile<Record<string, unknown>[]>(
+    await mutateJsonFile<Record<string, unknown>[], Record<string, never>>(
       env,
       "admin/deposits.json",
       [],
       `withdrawal: create ${txId}`,
-      (items) => [record, ...(Array.isArray(items) ? items : [])]
+      (items) => ({
+        data: [record, ...(Array.isArray(items) ? items : [])],
+        meta: {},
+      })
     );
     res.json({ ok: true, withdrawal: record, fee, totalDebit, user: result.meta.user });
   })
