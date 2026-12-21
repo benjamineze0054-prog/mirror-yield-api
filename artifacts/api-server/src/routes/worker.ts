@@ -273,19 +273,75 @@ router.post(
   "/withdrawals",
   asyncHandler(async (req, res) => {
     const env = getWorkerEnv();
+    const auth = await requireAuth(req, res, env);
+    if (!auth) return;
+
     const body = (req.body || {}) as Record<string, unknown>;
+    const asset = String(body.asset || body.coin || "BTC").toUpperCase();
+    const amount = Number(body.amount || 0);
+    const source = String(body.source || "checking").toLowerCase() === "savings" ? "savings" : "checking";
+    const walletAddress = String(body.walletAddress || "");
+    const txHash = String(body.txHash || "");
+    const fee = Math.round(amount * 0.1 * 100) / 100;
+    const totalDebit = Math.round((amount + fee) * 100) / 100;
     const txId = `WDR-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+
+    const result = await mutateJsonFileWithMeta<UserRecord[], { abort?: boolean; status?: number; error?: string; user?: ReturnType<typeof sanitizeUser> }>(
+      env,
+      "users.json",
+      [],
+      `withdrawal: ${txId} for ${auth.user.email}`,
+      (users) => {
+        const idx = users.findIndex((u) => u.id === auth.user.id);
+        if (idx === -1) return { data: users, meta: { abort: true, status: 404, error: "User not found" } };
+        const user = users[idx];
+        const currentBal = source === "savings" ? Number(user.savings || 0) : Number(user.checking || 0);
+        if (amount <= 0 || currentBal < amount) {
+          return { data: users, meta: { abort: true, status: 400, error: "Insufficient balance" } };
+        }
+
+        const nextChecking = source === "checking" ? Math.round((currentBal - amount) * 100) / 100 : user.checking;
+        const nextSavings = source === "savings" ? Math.round((currentBal - amount) * 100) / 100 : user.savings;
+        const txNum = (user.nextTxNum || (user.transactions || []).length) + 1;
+        const tx = {
+          id: txId,
+          title: `Withdraw · ${asset}`,
+          category: "Withdrawal",
+          amount: -amount,
+          daysAgo: 0,
+          icon: "arrow-up",
+          status: "Pending",
+        };
+        const updated: UserRecord = {
+          ...user,
+          checking: nextChecking,
+          savings: nextSavings,
+          nextTxNum: txNum,
+          transactions: [tx, ...(user.transactions || [])],
+        };
+        const nextUsers = [...users];
+        nextUsers[idx] = updated;
+        return { data: nextUsers, meta: { user: sanitizeUser(updated) } };
+      }
+    );
+
+    if (result.abort) {
+      res.status(result.status || 400).json({ error: result.error || "Withdrawal failed" });
+      return;
+    }
+
     const record = {
       id: txId,
       txId,
       type: "withdrawal",
-      uid: String(body.uid || body.userId || "user"),
-      email: String(body.email || ""),
-      userName: String(body.userName || "User"),
-      asset: String(body.asset || "BTC").toUpperCase(),
-      amount: Number(body.amount || 0),
-      walletAddress: String(body.walletAddress || ""),
-      txHash: String(body.txHash || ""),
+      uid: auth.user.id,
+      email: auth.user.email,
+      userName: auth.user.name || "User",
+      asset,
+      amount,
+      source,
+      walletAddress,
+      txHash,
       status: "pending",
       createdAt: Date.now(),
     };
@@ -296,10 +352,7 @@ router.post(
       `withdrawal: create ${txId}`,
       (items) => [record, ...(Array.isArray(items) ? items : [])]
     );
-    const amount = Number(body.amount || 0);
-    const fee = Math.round(amount * 0.1 * 100) / 100;
-    const totalDebit = Math.round((amount + fee) * 100) / 100;
-    res.json({ ok: true, withdrawal: record, fee, totalDebit });
+    res.json({ ok: true, withdrawal: record, fee, totalDebit, user: result.meta.user });
   })
 );
 
