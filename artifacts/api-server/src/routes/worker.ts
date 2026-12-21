@@ -994,12 +994,13 @@ router.get(
       return;
     }
 
-    const [{ data: config }, { data: deposits }, { data: users }, { data: activities }] =
+    const [{ data: config }, { data: deposits }, { data: users }, { data: activities }, { data: transferSessions }] =
       await Promise.all([
         readJsonFile<DepositConfig>(env, "admin/config.json", { options: [] }),
         readJsonFile<DepositRecord[]>(env, "admin/deposits.json", []),
         readJsonFile<UserRecord[]>(env, "authentication/users.json", []),
         readJsonFile<unknown[]>(env, "admin/activities.json", []),
+        readJsonFile<unknown[]>(env, "admin/transfer-sessions.json", []),
       ]);
 
     res.json({
@@ -1007,6 +1008,7 @@ router.get(
       deposits,
       users: users.map(sanitizeUser),
       activities: Array.isArray(activities) ? activities : [],
+      transferSessions: Array.isArray(transferSessions) ? transferSessions : [],
     });
   }),
 );
