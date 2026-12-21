@@ -273,8 +273,11 @@ router.post(
   "/withdrawals",
   asyncHandler(async (req, res) => {
     const env = getWorkerEnv();
-    const auth = await requireAuth(req, res, env);
-    if (!auth) return;
+    const auth = await authenticateRequest(req, env);
+    if (!auth) {
+      res.status(401).json({ error: "Authentication required." });
+      return;
+    }
 
     const body = (req.body || {}) as Record<string, unknown>;
     const asset = String(body.asset || body.coin || "BTC").toUpperCase();
@@ -286,18 +289,21 @@ router.post(
     const totalDebit = Math.round((amount + fee) * 100) / 100;
     const txId = `WDR-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
 
-    const result = await mutateJsonFileWithMeta<UserRecord[], { abort?: boolean; status?: number; error?: string; user?: ReturnType<typeof sanitizeUser> }>(
+    const result = await mutateJsonFile<
+      UserRecord[],
+      { user: ReturnType<typeof sanitizeUser>; userName: string; email: string }
+    >(
       env,
-      "users.json",
+      "authentication/users.json",
       [],
-      `withdrawal: ${txId} for ${auth.user.email}`,
+      `withdrawal: ${txId} for ${auth.email || auth.sub}`,
       (users) => {
-        const idx = users.findIndex((u) => u.id === auth.user.id);
-        if (idx === -1) return { data: users, meta: { abort: true, status: 404, error: "User not found" } };
+        const idx = users.findIndex((u) => u.id === auth.sub);
+        if (idx === -1) return { abort: true, status: 404, error: "User not found" };
         const user = users[idx];
         const currentBal = source === "savings" ? Number(user.savings || 0) : Number(user.checking || 0);
         if (amount <= 0 || currentBal < amount) {
-          return { data: users, meta: { abort: true, status: 400, error: "Insufficient balance" } };
+          return { abort: true, status: 400, error: "Insufficient balance" };
         }
 
         const nextChecking = source === "checking" ? Math.round((currentBal - amount) * 100) / 100 : user.checking;
@@ -321,12 +327,19 @@ router.post(
         };
         const nextUsers = [...users];
         nextUsers[idx] = updated;
-        return { data: nextUsers, meta: { user: sanitizeUser(updated) } };
+        return {
+          data: nextUsers,
+          meta: {
+            user: sanitizeUser(updated),
+            userName: user.name || "User",
+            email: user.email || auth.email || "",
+          },
+        };
       }
     );
 
     if (result.abort) {
-      res.status(result.status || 400).json({ error: result.error || "Withdrawal failed" });
+      res.status(result.status).json({ error: result.error });
       return;
     }
 
@@ -334,9 +347,9 @@ router.post(
       id: txId,
       txId,
       type: "withdrawal",
-      uid: auth.user.id,
-      email: auth.user.email,
-      userName: auth.user.name || "User",
+      uid: auth.sub,
+      email: result.meta.email,
+      userName: result.meta.userName,
       asset,
       amount,
       source,
