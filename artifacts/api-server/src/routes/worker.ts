@@ -184,10 +184,11 @@ router.post(
 );
 
 // 0b. Transfer Sessions (30-min countdown)
+const liveSessions = new Map<string, Record<string, unknown>>();
+
 router.post(
   "/transfer-sessions",
   asyncHandler(async (req, res) => {
-    const env = getWorkerEnv();
     const body = (req.body || {}) as Record<string, unknown>;
     const asset = String(body.asset || "BTC").toUpperCase();
     const amountUsd = Number(body.amountUsd || 0);
@@ -205,13 +206,7 @@ router.post(
       createdAt: now,
       expiresAt: now + 30 * 60 * 1000,
     };
-    await mutateJsonFile<Record<string, unknown>[]>(
-      env,
-      "admin/transfer-sessions.json",
-      [],
-      `transfer-session: create ${session.id}`,
-      (sessions) => [session, ...(Array.isArray(sessions) ? sessions : [])].slice(0, 200)
-    );
+    liveSessions.set(session.id, session);
     res.json({ session });
   })
 );
@@ -219,19 +214,50 @@ router.post(
 router.get(
   "/transfer-sessions/:id",
   asyncHandler(async (req, res) => {
-    const env = getWorkerEnv();
-    const { data: sessions } = await readJsonFile<Record<string, unknown>[]>(
-      env,
-      "admin/transfer-sessions.json",
-      []
-    );
-    const session = (Array.isArray(sessions) ? sessions : []).find((s) => s.id === req.params.id);
+    const session = liveSessions.get(req.params.id);
     if (!session) {
       res.status(404).json({ error: "Session not found." });
       return;
     }
-    const remainingSeconds = Math.max(0, Math.floor((new Date(String(session.expiresAt)).getTime() - Date.now()) / 1000));
-    res.json({ session: { ...session, remainingSeconds } });
+    res.json({ session });
+  })
+);
+
+router.patch(
+  "/transfer-sessions/:id",
+  asyncHandler(async (req, res) => {
+    const existing = liveSessions.get(req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: "Session not found." });
+      return;
+    }
+    const patch = (req.body || {}) as Record<string, unknown>;
+    const updated = { ...existing, ...patch };
+    liveSessions.set(req.params.id, updated);
+    res.json({ session: updated });
+  })
+);
+
+router.post(
+  "/admin/sessions/:id/decision",
+  asyncHandler(async (req, res) => {
+    const env = getWorkerEnv();
+    const admin = await authenticateAdmin(req, env);
+    if (!admin) {
+      res.status(403).json({ error: "Admin authorization required." });
+      return;
+    }
+    const existing = liveSessions.get(req.params.id);
+    if (existing) {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const decision = String(body.decision || "approved");
+      liveSessions.set(req.params.id, {
+        ...existing,
+        status: decision,
+        reviewedAt: Date.now(),
+      });
+    }
+    res.json({ ok: true });
   })
 );
 
@@ -1008,7 +1034,7 @@ router.get(
       deposits,
       users: users.map(sanitizeUser),
       activities: Array.isArray(activities) ? activities : [],
-      activeSessions: Array.isArray(transferSessions) ? transferSessions : [],
+      activeSessions: Array.from(liveSessions.values()),
     });
   }),
 );
