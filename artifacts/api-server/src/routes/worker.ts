@@ -1028,7 +1028,7 @@ router.put(
     const rawOptions = Array.isArray(body.options)
       ? (body.options as Array<Record<string, unknown>>)
       : [];
-    const allowedSymbols = ["BTC", "ETH", "SOL", "USDT"];
+    const allowedSymbols = ["BTC", "SOL", "USDT"];
     const normalized = allowedSymbols.map((sym) => {
       const match =
         rawOptions.find((o) => String(o.symbol || "").toUpperCase() === sym) ||
