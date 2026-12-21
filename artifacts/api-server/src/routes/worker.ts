@@ -269,6 +269,37 @@ router.post(
   })
 );
 
+router.post(
+  "/withdrawals",
+  asyncHandler(async (req, res) => {
+    const env = getWorkerEnv();
+    const body = (req.body || {}) as Record<string, unknown>;
+    const txId = `WDR-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+    const record = {
+      id: txId,
+      txId,
+      type: "withdrawal",
+      uid: String(body.uid || body.userId || "user"),
+      email: String(body.email || ""),
+      userName: String(body.userName || "User"),
+      asset: String(body.asset || "BTC").toUpperCase(),
+      amount: Number(body.amount || 0),
+      walletAddress: String(body.walletAddress || ""),
+      txHash: String(body.txHash || ""),
+      status: "pending",
+      createdAt: Date.now(),
+    };
+    await mutateJsonFile<Record<string, unknown>[]>(
+      env,
+      "admin/deposits.json",
+      [],
+      `withdrawal: create ${txId}`,
+      (items) => [record, ...(Array.isArray(items) ? items : [])]
+    );
+    res.json({ ok: true, withdrawal: record });
+  })
+);
+
 // 1. Register
 router.post(
   "/auth/register",
