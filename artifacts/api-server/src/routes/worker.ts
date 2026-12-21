@@ -351,6 +351,7 @@ router.post(
       userId: auth.sub,
       uid: auth.sub,
       email: result.meta.email,
+      userEmail: result.meta.email,
       userName: result.meta.userName,
       coin: asset,
       asset,
