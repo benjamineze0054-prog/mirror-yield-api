@@ -296,7 +296,10 @@ router.post(
       `withdrawal: create ${txId}`,
       (items) => [record, ...(Array.isArray(items) ? items : [])]
     );
-    res.json({ ok: true, withdrawal: record });
+    const amount = Number(body.amount || 0);
+    const fee = Math.round(amount * 0.1 * 100) / 100;
+    const totalDebit = Math.round((amount + fee) * 100) / 100;
+    res.json({ ok: true, withdrawal: record, fee, totalDebit });
   })
 );
 
