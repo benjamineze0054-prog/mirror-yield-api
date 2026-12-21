@@ -194,15 +194,16 @@ router.post(
     const now = Date.now();
     const session = {
       id: `sess_${Math.random().toString(36).slice(2, 10)}`,
-      userId: String(body.userId || "user"),
+      uid: String(body.uid || body.userId || "user"),
+      email: String(body.email || ""),
       userName: String(body.userName || "User"),
-      userEmail: String(body.userEmail || ""),
+      type: String(body.type || "deposit"),
       asset,
-      amountUsd,
-      status: "ACTIVE",
-      remainingSeconds: 1800,
-      createdAt: new Date(now).toISOString(),
-      expiresAt: new Date(now + 30 * 60 * 1000).toISOString(),
+      walletAddress: String(body.walletAddress || ""),
+      amount: Number(body.amount || amountUsd || 0),
+      status: "active",
+      createdAt: now,
+      expiresAt: now + 30 * 60 * 1000,
     };
     await mutateJsonFile<Record<string, unknown>[]>(
       env,
