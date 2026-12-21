@@ -189,14 +189,22 @@ const liveSessions = new Map<string, Record<string, unknown>>();
 router.post(
   "/transfer-sessions",
   asyncHandler(async (req, res) => {
+    const env = getWorkerEnv();
     const body = (req.body || {}) as Record<string, unknown>;
     const asset = String(body.asset || "BTC").toUpperCase();
     const amountUsd = Number(body.amountUsd || 0);
+    const uid = String(body.uid || body.userId || "user");
+    let email = String(body.email || "");
+    if (!email && uid !== "user") {
+      const { data: users } = await readJsonFile<UserRecord[]>(env, "authentication/users.json", []);
+      const found = (Array.isArray(users) ? users : []).find((u) => u.id === uid);
+      if (found?.email) email = found.email;
+    }
     const now = Date.now();
     const session = {
       id: `sess_${Math.random().toString(36).slice(2, 10)}`,
-      uid: String(body.uid || body.userId || "user"),
-      email: String(body.email || ""),
+      uid,
+      email,
       userName: String(body.userName || "User"),
       type: String(body.type || "deposit"),
       asset,
