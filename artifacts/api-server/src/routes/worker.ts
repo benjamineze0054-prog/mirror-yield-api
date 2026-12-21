@@ -1008,7 +1008,7 @@ router.get(
       deposits,
       users: users.map(sanitizeUser),
       activities: Array.isArray(activities) ? activities : [],
-      transferSessions: Array.isArray(transferSessions) ? transferSessions : [],
+      activeSessions: Array.isArray(transferSessions) ? transferSessions : [],
     });
   }),
 );
